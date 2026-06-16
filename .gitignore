@@ -1,0 +1,14 @@
+node_modules
+dist
+.npm-cache
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+*.blend
+备份*.html
+/models/
+/screen.png
+/调研/
+vite.config.js
+vite.config.d.ts
