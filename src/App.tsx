@@ -1,7 +1,7 @@
-﻿import { Suspense, useEffect, useMemo, useState } from 'react';
+﻿import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
-import { ContactShadows, Environment, Html, OrbitControls, useGLTF } from '@react-three/drei';
+import { ContactShadows, Environment, Html, OrbitControls, useGLTF, useTexture } from '@react-three/drei';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
@@ -82,6 +82,15 @@ type MarketingAsset = {
   seed: number;
 };
 
+type ReferenceViewKey = 'frontView' | 'sideView' | 'perspectiveView' | 'detailView';
+
+const referenceSlots: Array<{ key: ReferenceViewKey; label: string; shortLabel: string }> = [
+  { key: 'frontView', label: 'Front View', shortLabel: '正面' },
+  { key: 'sideView', label: 'Front Side 3/4', shortLabel: '3/4 正侧' },
+  { key: 'perspectiveView', label: 'Rear Side 3/4', shortLabel: '3/4 后侧' },
+  { key: 'detailView', label: 'Back View', shortLabel: '背面' },
+];
+
 const pages: Array<{ id: PageId; label: string; kicker: string; icon: typeof Sparkles }> = [
   { id: 'creative', label: '创意生成', kicker: 'Creative Hub', icon: Sparkles },
   { id: 'image', label: '图像生成', kicker: 'Image Generation', icon: Camera },
@@ -122,12 +131,12 @@ const modules = [
   },
 ];
 
-const materialPresets: Record<string, THREE.MeshStandardMaterialParameters> = {
-  'Aluminum Alloy 铝合金': { color: '#c9d1d9', metalness: 0.72, roughness: 0.28 },
-  'Recycled Plastic 再生塑料': { color: '#8fb8b2', metalness: 0.05, roughness: 0.62 },
-  'Solid Wood 实木': { color: '#9a714f', metalness: 0.05, roughness: 0.45 },
-  'Carbon Fiber 碳纤维': { color: '#1f2937', metalness: 0.48, roughness: 0.34 },
-  'Fabric Upholstery 织物软包': { color: '#b9b1a5', metalness: 0.02, roughness: 0.85 },
+const materialPresets: Record<string, THREE.MeshPhysicalMaterialParameters> = {
+  'Aluminum Alloy 铝合金': { color: '#d7dde2', metalness: 0.92, roughness: 0.2, clearcoat: 0.22, clearcoatRoughness: 0.18, envMapIntensity: 1.45 },
+  'Recycled Plastic 再生塑料': { color: '#8fb8b2', metalness: 0.02, roughness: 0.55, clearcoat: 0.08, clearcoatRoughness: 0.45, envMapIntensity: 0.68 },
+  'Solid Wood 实木': { color: '#b58a5b', metalness: 0.02, roughness: 0.42, clearcoat: 0.28, clearcoatRoughness: 0.34, envMapIntensity: 0.88 },
+  'Carbon Fiber 碳纤维': { color: '#1b2028', metalness: 0.42, roughness: 0.24, clearcoat: 0.65, clearcoatRoughness: 0.16, envMapIntensity: 1.2 },
+  'Fabric Upholstery 织物软包': { color: '#b9b1a5', metalness: 0.01, roughness: 0.88, sheen: 0.72, sheenRoughness: 0.72, envMapIntensity: 0.36 },
 };
 
 const initialSelection: SelectionState = {
@@ -140,6 +149,99 @@ const initialSelection: SelectionState = {
 
 function cleanLabel(value: string) {
   return value.split(' ')[0] === 'M-shape' ? 'M-shape Folding' : value.split(/ [\u4e00-\u9fff]/)[0];
+}
+
+function createCanvasTexture(draw: (context: CanvasRenderingContext2D, size: number) => void, repeat = 1) {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  draw(context, size);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createBrushedMetalTexture() {
+  return createCanvasTexture((context, size) => {
+    const gradient = context.createLinearGradient(0, 0, size, size);
+    gradient.addColorStop(0, '#aab2ba');
+    gradient.addColorStop(0.45, '#f4f7f8');
+    gradient.addColorStop(0.7, '#8d969f');
+    gradient.addColorStop(1, '#d8dee3');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 2) {
+      const value = 170 + Math.random() * 70;
+      context.strokeStyle = `rgba(${value}, ${value + 4}, ${value + 10}, ${0.18 + Math.random() * 0.24})`;
+      context.lineWidth = Math.random() > 0.82 ? 1.7 : 0.8;
+      context.beginPath();
+      context.moveTo(-40, y);
+      context.lineTo(size + 40, y + Math.sin(y * 0.04) * 4);
+      context.stroke();
+    }
+  }, 2.4);
+}
+
+function createMicroSurfaceTexture(kind: 'metal' | 'plastic' | 'carbon' | 'fabric') {
+  return createCanvasTexture((context, size) => {
+    context.fillStyle = kind === 'fabric' ? '#86827c' : kind === 'carbon' ? '#20242a' : '#9ca3af';
+    context.fillRect(0, 0, size, size);
+    if (kind === 'carbon') {
+      for (let i = -size; i < size * 2; i += 18) {
+        context.strokeStyle = 'rgba(255,255,255,0.24)';
+        context.lineWidth = 7;
+        context.beginPath();
+        context.moveTo(i, 0);
+        context.lineTo(i + size, size);
+        context.stroke();
+        context.strokeStyle = 'rgba(0,0,0,0.22)';
+        context.beginPath();
+        context.moveTo(i + 9, 0);
+        context.lineTo(i + size + 9, size);
+        context.stroke();
+      }
+      for (let i = -size; i < size * 2; i += 18) {
+        context.strokeStyle = 'rgba(255,255,255,0.12)';
+        context.lineWidth = 7;
+        context.beginPath();
+        context.moveTo(i, size);
+        context.lineTo(i + size, 0);
+        context.stroke();
+      }
+      return;
+    }
+    const step = kind === 'fabric' ? 7 : 4;
+    for (let y = 0; y < size; y += step) {
+      context.strokeStyle = kind === 'fabric' ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.12)';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(0, y);
+      context.lineTo(size, y + Math.sin(y * 0.08) * 1.5);
+      context.stroke();
+    }
+    for (let x = 0; x < size; x += step) {
+      context.strokeStyle = kind === 'fabric' ? 'rgba(0,0,0,0.16)' : 'rgba(0,0,0,0.08)';
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(x, 0);
+      context.lineTo(x + Math.sin(x * 0.08) * 1.2, size);
+      context.stroke();
+    }
+    if (kind === 'plastic') {
+      for (let i = 0; i < 1400; i += 1) {
+        const value = 120 + Math.random() * 80;
+        context.fillStyle = `rgba(${value},${value},${value},0.13)`;
+        context.fillRect(Math.random() * size, Math.random() * size, 1.2, 1.2);
+      }
+    }
+  }, kind === 'carbon' ? 3.2 : kind === 'fabric' ? 4 : 2.2);
 }
 
 function displayRenderMode(mode: RenderMode) {
@@ -346,6 +448,24 @@ function PreviewPanel({
 }) {
   const [captureRequest, setCaptureRequest] = useState(0);
   const [capturing, setCapturing] = useState(false);
+  const [captureSlot, setCaptureSlot] = useState<ReferenceViewKey>('perspectiveView');
+  const [referenceTrayHidden, setReferenceTrayHidden] = useState(false);
+
+  function handleCurrentViewCaptured(imageUrl: string) {
+    const nextPack: ChairReferencePack = {
+      id: chairReferencePack?.id || `chair-ref-${Date.now()}`,
+      frontView: chairReferencePack?.frontView,
+      sideView: chairReferencePack?.sideView,
+      perspectiveView: chairReferencePack?.perspectiveView,
+      detailView: chairReferencePack?.detailView,
+      generatedAt: new Date().toISOString(),
+      sourceModelPath: '/models/chair.glb',
+      [captureSlot]: imageUrl,
+    };
+    onReferencePackCapture(nextPack);
+    setCapturing(false);
+    setReferenceTrayHidden(false);
+  }
 
   function handleReferenceViewsCaptured(views: Omit<ChairReferencePack, 'id' | 'generatedAt' | 'sourceModelPath'>) {
     onReferencePackCapture({
@@ -385,11 +505,25 @@ function PreviewPanel({
           }}
         >
           {capturing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-          捕获参考视图
+          捕获当前视图
         </button>
       </div>
 
-      <div className="studio-canvas relative mt-4 min-h-[330px] flex-1 overflow-hidden rounded-[22px] border border-white/10">
+      <div className="reference-slot-selector mt-3">
+        <span>保存到参考槽位</span>
+        <div>
+          {referenceSlots.map((slot) => (
+            <button key={slot.key} className={`mode-button ${captureSlot === slot.key ? 'mode-button-active' : ''}`} onClick={() => setCaptureSlot(slot.key)}>
+              {slot.shortLabel}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div
+        className="studio-canvas relative mt-4 min-h-[330px] flex-1 overflow-hidden rounded-[22px] border border-white/10"
+        onPointerDown={() => setReferenceTrayHidden(true)}
+      >
         <div className="product-name-overlay">
           <span>BAUHAUS</span>
           <span>M-FOLD</span>
@@ -418,25 +552,25 @@ function PreviewPanel({
             <strong>{cleanLabel(selection.scenario)}</strong>
           </div>
         </div>
-        <Canvas camera={{ position: [3.25, 1.45, 3.85], fov: 36, near: 0.01, far: 100 }} shadows dpr={[1, 2]}>
+        <Canvas camera={{ position: [3.25, 1.45, 3.85], fov: 36, near: 0.01, far: 100 }} gl={{ preserveDrawingBuffer: true, antialias: true }} shadows dpr={[1, 2]}>
           <color attach="background" args={['#030403']} />
           <fog attach="fog" args={['#030403', 5.8, 10]} />
-          <ambientLight intensity={0.08} />
-          <spotLight position={[0, 4.35, 2.35]} angle={0.48} penumbra={0.82} intensity={8.2} castShadow shadow-mapSize={[2048, 2048]} />
-          <spotLight position={[-2.6, 2.4, -1.4]} angle={0.55} penumbra={0.9} intensity={1.2} color="#dfe7d8" />
-          <directionalLight position={[3, 3, 2]} intensity={0.65} />
+          <ambientLight intensity={0.1} />
+          <spotLight position={[0, 4.35, 2.35]} angle={0.48} penumbra={0.82} intensity={8.8} castShadow shadow-mapSize={[2048, 2048]} />
+          <spotLight position={[-2.6, 2.4, -1.4]} angle={0.55} penumbra={0.9} intensity={1.55} color="#dfe7d8" />
+          <directionalLight position={[3.6, 2.8, 2.4]} intensity={0.85} />
+          <pointLight position={[2.2, 1.2, -1.8]} intensity={0.7} color="#fff6dc" />
           <Suspense fallback={<Html center className="text-sm text-slate-200">Loading chair model...</Html>}>
             <ChairModel materialName={selection.material} wireframe={wireframe} analysis={structureMode === 'analysis'} />
             <SpotlightStage />
-            <Environment preset="night" />
+            <Environment preset="warehouse" />
             {shadow && <ContactShadows position={[0, -1.04, 0]} opacity={0.82} scale={4.4} blur={2.8} far={2.4} color="#050604" />}
             {dimensions && <DimensionGuide />}
+            <CurrentViewCapture requestId={captureRequest} onCaptured={handleCurrentViewCaptured} />
           </Suspense>
           <OrbitControls makeDefault enablePan={false} minDistance={2.4} maxDistance={7} autoRotate autoRotateSpeed={0.45} />
         </Canvas>
       </div>
-
-      <ReferenceCaptureCanvas selection={selection} requestId={captureRequest} onCaptured={handleReferenceViewsCaptured} />
 
       <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.045] px-4 py-3 md:flex-row md:items-center md:justify-between">
         <div>
@@ -448,12 +582,15 @@ function PreviewPanel({
         <div className="text-xs text-slate-500">真实模型来源：/models/chair.glb</div>
       </div>
 
-      {chairReferencePack && (
+      {referenceTrayHidden ? (
+        <button className="reference-tray-collapsed" onClick={() => setReferenceTrayHidden(false)}>
+          显示已捕获参考图
+        </button>
+      ) : (
         <div className="mt-3 grid grid-cols-4 gap-2">
-          <ReferenceThumb label="Front 3/4 View" src={chairReferencePack.frontView} />
-          <ReferenceThumb label="Side View" src={chairReferencePack.sideView} />
-          <ReferenceThumb label="Perspective" src={chairReferencePack.perspectiveView} />
-          <ReferenceThumb label="Detail" src={chairReferencePack.detailView} />
+          {referenceSlots.map((slot) => (
+            <ReferenceThumb key={slot.key} label={slot.label} src={chairReferencePack?.[slot.key]} />
+          ))}
         </div>
       )}
     </section>
@@ -462,6 +599,7 @@ function PreviewPanel({
 
 function ChairModel({ materialName, wireframe, analysis }: { materialName: string; wireframe: boolean; analysis: boolean }) {
   const gltf = useGLTF('/models/chair.glb');
+  const woodTexture = useTexture('/textures/screen.png');
   const model = useMemo(() => {
     const clonedScene = gltf.scene.clone(true);
     const box = new THREE.Box3().setFromObject(clonedScene);
@@ -478,17 +616,48 @@ function ChairModel({ materialName, wireframe, analysis }: { materialName: strin
 
     return { scene: clonedScene, scale, position: new THREE.Vector3(0, y, 0) };
   }, [gltf.scene]);
-  const material = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        ...(materialPresets[materialName] ?? materialPresets['Aluminum Alloy 铝合金']),
-        side: THREE.DoubleSide,
-        wireframe,
-        emissive: analysis ? new THREE.Color('#0f4ea8') : new THREE.Color('#000000'),
-        emissiveIntensity: analysis ? 0.12 : 0,
-      }),
-    [analysis, materialName, wireframe],
-  );
+  const material = useMemo(() => {
+    const preset = materialPresets[materialName] ?? materialPresets['Aluminum Alloy 铝合金'];
+    const isMetal = materialName.includes('Aluminum');
+    const isPlastic = materialName.includes('Plastic');
+    const isWood = materialName.includes('Wood');
+    const isCarbon = materialName.includes('Carbon');
+    const isFabric = materialName.includes('Fabric');
+    const surfaceMap = isMetal
+      ? createBrushedMetalTexture()
+      : isPlastic
+        ? createMicroSurfaceTexture('plastic')
+        : isCarbon
+          ? createMicroSurfaceTexture('carbon')
+          : isFabric
+            ? createMicroSurfaceTexture('fabric')
+            : null;
+
+    if (isWood) {
+      woodTexture.wrapS = THREE.RepeatWrapping;
+      woodTexture.wrapT = THREE.RepeatWrapping;
+      woodTexture.repeat.set(2.2, 2.2);
+      woodTexture.anisotropy = 8;
+      woodTexture.colorSpace = THREE.SRGBColorSpace;
+      woodTexture.needsUpdate = true;
+    }
+
+    const textureMap = isWood ? woodTexture : surfaceMap;
+    const bumpMap = isWood ? woodTexture : surfaceMap;
+    const physicalMaterial = new THREE.MeshPhysicalMaterial({
+      ...preset,
+      map: textureMap ?? undefined,
+      bumpMap: bumpMap ?? undefined,
+      bumpScale: isMetal ? 0.026 : isCarbon ? 0.018 : isFabric ? 0.055 : isPlastic ? 0.012 : isWood ? 0.038 : 0,
+      roughnessMap: textureMap ?? undefined,
+      side: THREE.DoubleSide,
+      wireframe,
+      emissive: analysis ? new THREE.Color('#0f4ea8') : new THREE.Color('#000000'),
+      emissiveIntensity: analysis ? 0.12 : 0,
+    });
+    physicalMaterial.needsUpdate = true;
+    return physicalMaterial;
+  }, [analysis, materialName, wireframe, woodTexture]);
 
   model.scene.traverse((child) => {
     if (child instanceof THREE.Mesh) {
@@ -506,6 +675,24 @@ function ChairModel({ materialName, wireframe, analysis }: { materialName: strin
 }
 
 useGLTF.preload('/models/chair.glb');
+
+function CurrentViewCapture({ requestId, onCaptured }: { requestId: number; onCaptured: (imageUrl: string) => void }) {
+  const { gl, scene, camera } = useThree();
+  const handledRequest = useRef(0);
+
+  useEffect(() => {
+    if (!requestId) return;
+    if (handledRequest.current === requestId) return;
+    handledRequest.current = requestId;
+    const frame = window.requestAnimationFrame(() => {
+      gl.render(scene, camera);
+      onCaptured(gl.domElement.toDataURL('image/png'));
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [camera, gl, onCaptured, requestId, scene]);
+
+  return null;
+}
 
 function ReferenceCaptureCanvas({
   selection,
@@ -721,7 +908,6 @@ function ImageGeneration({
   const consistencyMode: ConsistencyMode = 'Strict';
   const [retailPreset, setRetailPreset] = useState('Louis Vuitton Boutique');
   const [storeZone, setStoreZone] = useState('Lounge / VIP Area');
-  const [brandSignage, setBrandSignage] = useState<'Off' | 'Minimal' | 'Visible'>('Off');
   const [sceneDistance, setSceneDistance] = useState(50);
   const [chatInput, setChatInput] = useState('我希望画面像高端精品店的休息区，椅子真的可以被顾客坐下使用，环境有暖色皮革、木质墙面和柔和灯带。');
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
@@ -753,8 +939,9 @@ function ImageGeneration({
   ].join('\n');
   const materialRule = getMaterialQualityRule(selection.material);
   const designStory = `This chair uses an M-shaped folding structure to translate spatial order into visible structural rhythm. ${cleanLabel(selection.material)} gives the object a distinct material identity, while the silhouette stays light, stable, and experimental.`;
-  const designTags = ['Structural Rhythm', 'Cold Precision', 'Lightweight Tension', 'Spatial Order', 'Aluminum Reflection', 'Experimental Calmness'];
+  const designTags = ['真实环境置入', '自然光影', '材质微细节', '地面接触阴影', '空间尺度', '摄影质感'];
   const materialQualityRule = materialRule.prompt;
+  const furnitureRealismRule = getFurnitureRealismDetailRule(selection.material);
   const sceneDistancePrompt =
     sceneDistance < 34
       ? 'close interior detail photograph, chair occupies about 55% of the frame, partial surrounding furniture and floor contact remain visible, focus on material texture while preserving real spatial context'
@@ -827,11 +1014,12 @@ function ImageGeneration({
     (image): image is string => Boolean(image),
   );
 
-  async function callOpenAI(systemPrompt: string, userText: string) {
+  async function callOpenAI(systemPrompt: string, userText: string, model?: string) {
     const response = await fetch('/api/openai/responses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        model,
         input: [
           {
             role: 'user',
@@ -854,7 +1042,7 @@ function ImageGeneration({
   }
 
   async function generateImage(prompt: string, images: string[]) {
-    const imageSize = mode === 'Commercial Scene Render' ? '1536x1024' : '1024x1024';
+    const imageSize = mode === 'Commercial Scene Render' || mode === 'Concept Image' ? '1024x1536' : '1024x1024';
     const response = await fetch('/api/openai/images', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -864,7 +1052,6 @@ function ImageGeneration({
         consistency_mode: consistencyMode,
         size: imageSize,
         quality: 'high',
-        background: mode === 'Single Object Asset' ? 'transparent' : undefined,
       }),
     });
 
@@ -908,10 +1095,23 @@ function ImageGeneration({
     setApiStatus('Refining commercial scene prompt with OpenAI...');
     try {
       const text = await callOpenAI(
-        'You are a luxury interior photography prompt editor for furniture-in-use scenes. Return JSON only with keys optimizedPrompt and reply. The prompt must avoid trademark infringement if signage is Off. It must make the chair feel physically integrated into the scene, with correct floor contact, perspective, shadows, reflections, scale, and real usage context. It must preserve the selected chair material from the imported design brief with realistic surface detail and lighting response. Avoid pedestal display, isolated product render, floating object, showroom cutout, museum exhibit language, wrong material, generic gray clay render, and dull painted surfaces.',
+        `You are GPT-5.5 acting as a senior luxury retail interior photography prompt director. Return JSON only with keys optimizedPrompt and reply.
+
+Rewrite the user's需求 into a high-quality structured image prompt in Chinese, following this exact section style:
+1. 主画面:
+2. 家具细节:
+3. 家具真实质感细节:
+4. 品牌门店与陈列元素:
+5. 背景和环境:
+6. 地面与空间关系:
+7. 照明和摄影风格:
+8. 构图与约束:
+
+The prompt must keep these controls: captured reference views provide the chair's design identity and proportions, selected brand store, selected scene distance, and selected material. Do not copy the reference screenshot as a flat cutout. Re-render the chair inside the new scene with the same lighting direction, color temperature, perspective, shadow softness, floor reflections, and material response as the environment. The chair may be photographically reinterpreted as long as its recognizable M-fold design language, faceted seat/back geometry, leg relationship, and selected material remain clear. Include concrete objects around it, scale cues, contact shadows, shared floor plane, matching perspective, reflections, and rich material details. Use vertical 9:16 social-commerce photography language. If the selected brand is Louis Vuitton Boutique, brand elements may include visible LV-style monogram canvas panels, luxury trunks, leather goods, brass details, warm wood, glass display cases, boutique logos or large brand emblems, and museum-quality boutique lighting. Avoid vague words such as "premium atmosphere" unless supported by concrete visual details.
+
+The final prompt must strongly avoid AI/CGI feeling. Require real photography signals: physically correct floor contact, contact shadows, bounced light, material roughness variation, micro scratches or texture pores, realistic edge wear, lens depth of field, mild vignette, natural exposure, subtle sensor noise, and non-perfect surfaces. Add a dedicated furniture realism detail section using this rule: ${furnitureRealismRule}`,
         `Brand Retail Scene Preset: ${retailPreset}
 Store Zone / Scene Type: ${storeZone}
-Brand Signage: ${brandSignage}
 Scene Distance: ${sceneDistancePrompt}
 Design brief:
 ${designBrief}
@@ -919,6 +1119,7 @@ Current prompt:
 ${optimizedPrompt}
 User refinement:
 ${userText}`,
+        'gpt-5.5',
       );
       const parsed = parseJsonFromText(text);
       const nextPrompt = parsed.optimizedPrompt || text || optimizedPrompt;
@@ -946,9 +1147,14 @@ ${userText}`,
     setApiStatus('正在使用 OpenAI 生成概念方向...');
     try {
       const text = await callOpenAI(
-        'You are a conceptual art director for collectible furniture. Return JSON only with key directions, an array of 3-5 items with title and prompt.',
+        `You are a realistic furniture photography art director. Return JSON only with key directions, an array of 3-5 items with title and prompt.
+
+Concept Image mode is NOT abstract illustration. It should generate realistic photographed environments where the chair is physically placed into a specific place. Each direction should be an environment prompt, for example: cement wall room, desert dunes, stone courtyard, empty gallery corner, raw concrete architecture, quarry, coastal concrete terrace. The furniture must look like a real object photographed in that environment with natural light, contact shadows, material micro-details, dust, reflections, lens depth, and believable scale.`,
         `Design story:
 ${designStory}
+
+Selected material:
+${cleanLabel(selection.material)}
 
 Design tags:
 ${designTags.join(', ')}`,
@@ -963,21 +1169,21 @@ ${designTags.join(', ')}`,
         : [
             {
               id: 'concept-1',
-              title: 'Glacier Silence',
+              title: 'Concrete Quiet Room',
               prompt:
-                'A single aluminum M-fold chair standing on a pale glacier surface, cold blue atmosphere, reflective ice, quiet spatial order, minimalist surreal product concept.',
+                'A real photograph of the M-fold chair placed in a quiet room with raw cement walls, matte concrete floor, soft window light from the left, visible wall texture, subtle dust, grounded contact shadows, restrained interior atmosphere.',
             },
             {
               id: 'concept-2',
-              title: 'Lunar Gallery',
+              title: 'Desert Object Study',
               prompt:
-                'The chair appears in a moon-like white terrain, surrounded by soft shadows and metallic dust, expressing isolation and structural precision.',
+                'A realistic desert furniture photograph where the M-fold chair is partially embedded in warm sand dunes, low morning sunlight, long natural shadow, fine sand grains touching the chair legs, distant pale horizon, no fantasy elements.',
             },
             {
               id: 'concept-3',
-              title: 'Data Cathedral',
+              title: 'Stone Courtyard Light',
               prompt:
-                'The chair is placed in a vast computational architecture made of light grids and translucent panels, expressing order and parametric rhythm.',
+                'A real architectural courtyard photograph with textured stone walls, the M-fold chair placed on a rough stone floor, indirect sunlight, soft bounced shadows, visible material wear, quiet gallery-like atmosphere.',
             },
           ];
       setConceptDirections(directions);
@@ -996,10 +1202,10 @@ ${designTags.join(', ')}`,
     try {
       const referenceRule =
         mode === 'Single Object Asset'
-          ? `Create a premium catalog-grade single furniture asset from the captured reference views. Preserve the exact chair design, silhouette, structure, proportions, M-shaped folding geometry, seat-back relationship, leg geometry, joint relationship, and material logic. Do not redesign or invent a new chair. ${materialQualityRule} Render one complete chair only, fully visible, centered, with clean product-photography lighting, crisp edges, realistic thickness, high material fidelity, and no cropping. Use a transparent background if available; otherwise use a pure solid white background for background-removal preprocessing. No floor line, no wall line, no environment, no props, no background objects, no cast shadow.`
+          ? `Create a premium catalog-grade single furniture asset from the captured reference views. Preserve the exact chair design, silhouette, structure, proportions, M-shaped folding geometry, seat-back relationship, leg geometry, joint relationship, and material logic. Do not redesign or invent a new chair. ${materialQualityRule} ${furnitureRealismRule} Render one complete chair only, fully visible, centered, with clean product-photography lighting, crisp edges, realistic thickness, high material fidelity, and no cropping. Use a pure solid white background for background-removal preprocessing. No checkerboard background, no transparent background simulation, no floor line, no wall line, no environment, no props, no background objects, no cast shadow.`
           : mode === 'Commercial Scene Render'
-            ? `Create a high-end commercial interior photograph using the captured chair reference views as the design anchor. This is not a product cutout and not an exhibition pedestal. Preserve the core silhouette, M-shaped folding geometry, proportions, leg relationship, seat-back relationship, and ${cleanLabel(selection.material)} material identity. ${materialQualityRule} Integrate the chair naturally into a real furniture application scene: the chair must sit on the same floor plane as the room, with physically believable contact shadows, shared color temperature, matching perspective, ambient reflections, correct scale, and surrounding furniture or retail fixtures that prove it belongs there. Use real interior photography language: 35mm or 50mm lens, natural camera height, balanced exposure, depth, spatial layering, coherent shadows, and subtle imperfections.`
-            : `Create a high-quality conceptual editorial image from the captured chair reference views. Preserve the recognizable M-fold silhouette, proportions, and selected material identity. ${materialQualityRule} The image may be poetic and atmospheric, but the chair must remain physically believable, sharply resolved, and materially convincing. Use art-direction language, controlled composition, strong lighting concept, and clear visual metaphor rather than generic abstract background.`;
+            ? `参考图约束：第一页捕获的椅子参考视图只作为设计身份参考，而不是需要直接抠图粘贴的图片素材。请在新场景中重新渲染这把椅子，使它接受同一空间的灯光、色温、阴影、反射、景深和透视。保持可识别的 M-fold 几何语言、刻面座背结构、腿部关系、开孔位置和 ${cleanLabel(selection.material)} 材质身份即可，允许为了真实摄影效果进行轻微视角、边缘高光和材质反射的自然变化。${materialQualityRule} ${furnitureRealismRule} 椅子必须与地面、周边家具和背景光线融为一体，不要像白模截图、贴片或后期合成物。`
+            : `概念图参考约束：参考图只用于识别椅子的 M-fold 设计语言、刻面座背、腿部关系和材质身份，不要把参考截图直接贴入画面。请把同一设计语言的椅子重新拍摄式渲染到指定真实环境里，使椅子接受环境的自然光、阴影、反射、灰尘、地面接触和透视。${materialQualityRule} ${furnitureRealismRule} 重点是像真实摄影，不要插画、不要 CG、不要悬浮、不要白模贴片。`;
 
       let nextCards: RenderCard[];
       if (mode === 'Single Object Asset') {
@@ -1007,17 +1213,23 @@ ${designTags.join(', ')}`,
       } else if (mode === 'Concept Image') {
         const conceptBasePrompt =
           conceptPrompt ||
-          'A conceptual image expressing structural rhythm, cold precision, aluminum reflection, and experimental calm around a single M-fold chair.';
-        nextCards = createConceptCards(referenceRule, conceptBasePrompt);
+          'A real furniture photograph of the M-fold chair placed in a quiet raw concrete room, soft window light from the left, textured cement wall, matte floor, natural contact shadows, visible material micro-details, realistic camera depth and exposure.';
+        nextCards = createConceptCards(referenceRule, conceptBasePrompt, selection.material);
       } else {
         const text = await callOpenAI(
-          'You are a senior art director for luxury furniture photography. Return JSON only. Create an array named renders with 4 items. Each item must include title, prompt, seed, styleScore, materialAccuracy, sceneQuality. Scores are 0-100. Each prompt must be a production-ready image prompt: specify camera angle, lens feeling, composition, lighting, material behavior, floor contact, scale cues, surrounding objects, and a real usage scenario. Avoid generic luxury background, pedestal display, cutout look, floating object, and showroom poster composition.',
+          `You are a senior art director for luxury furniture photography. Return JSON only. Create an array named renders with 4 items. Each item must include title, prompt, seed, styleScore, materialAccuracy, sceneQuality. Scores are 0-100.
+
+Each prompt must use the same structured Chinese section format:
+主画面 / 家具细节 / 家具真实质感细节 / 品牌门店与陈列元素 / 背景和环境 / 地面与空间关系 / 照明和摄影风格 / 构图与约束.
+
+Use the captured chair reference views as a design identity guide, not as a flat image to paste into the scene. Keep the brand store preset and scene distance. Make each render concrete, detailed, and photographic, with real retail objects and spatial cues. The chair must be re-rendered with the scene's lighting, shadows, reflections, perspective, and material response so it feels native to the room. Visible boutique logos, monogram walls, brand emblems, and branded product displays are allowed when they match the selected brand. Do not write generic luxury background, pedestal display, cutout look, floating object, showroom poster composition, white model pasted into a room, or abstract mood words without concrete objects.
+
+Make realism the highest priority: describe exact light source, soft shadow direction, surface texture, camera lens, depth of field, floor material, dust or small imperfections, and how the chair physically touches and reflects the environment. Avoid CGI, AI render, over-smooth, waxy, fake reflection, toy-like, and product-composite language.`,
           `Render mode: ${mode}
 Consistency mode: ${consistencyMode}
 Reference source: Creative Hub chairReferencePack ${activeReferencePack.id}
 Brand Retail Scene Preset: ${retailPreset}
 Store Zone / Scene Type: ${storeZone}
-Brand Signage: ${brandSignage}
 Scene Distance: ${sceneDistancePrompt}
 Design brief:
 ${designBrief}
@@ -1027,6 +1239,8 @@ Reference rule:
 ${referenceRule}
 Material quality rule:
 ${materialQualityRule}
+Furniture realism detail rule:
+${furnitureRealismRule}
 Negative prompt:
 ${negativePrompt}`,
         );
@@ -1057,9 +1271,13 @@ ${negativePrompt}`,
           const productNegative = mode === 'Single Object Asset' ? ', white rectangle, white card, background panel, room, wall, floor texture, showroom, interior, props, table, plant, people, marble, tiles, horizon line, visible corner, environmental background, shadow cast on floor' : '';
           const imagePrompt =
             mode === 'Single Object Asset'
-              ? `${card.prompt}\n\nNegative prompt: ${productNegative}`
-              : `${card.prompt}\n\nNegative prompt: ${negativePrompt}`;
-          const generatedImage = await generateImage(imagePrompt, referenceImages);
+              ? `${card.prompt}\n\nGenerate a pure solid white background preprocessing image only. Do not request transparent background from the model. The app will remove the white background after generation.\n\nNegative prompt: ${productNegative}`
+              : `${card.prompt}\n\nVertical 9:16 portrait composition, full social media story frame, natural camera height, no horizontal banner crop.\n\nNegative prompt: ${negativePrompt}`;
+          const imageReferences =
+            mode === 'Commercial Scene Render' || mode === 'Concept Image'
+              ? [activeReferencePack.frontView, activeReferencePack.perspectiveView].filter((image): image is string => Boolean(image))
+              : referenceImages;
+          const generatedImage = await generateImage(imagePrompt, imageReferences);
           if (mode !== 'Single Object Asset') return { ...card, imageUrl: generatedImage };
 
           try {
@@ -1138,10 +1356,11 @@ ${negativePrompt}`,
               <pre className="whitespace-pre-wrap text-xs leading-6 text-slate-300">{designBrief}</pre>
             </PromptBlock>
             <PromptBlock title="参考视图">
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <ReferenceThumb label="正面" src={activeReferencePack.frontView} />
-                <ReferenceThumb label="侧面" src={activeReferencePack.sideView} />
-                <ReferenceThumb label="透视" src={activeReferencePack.perspectiveView} />
+                <ReferenceThumb label="3/4 正侧" src={activeReferencePack.sideView} />
+                <ReferenceThumb label="3/4 后侧" src={activeReferencePack.perspectiveView} />
+                <ReferenceThumb label="背面" src={activeReferencePack.detailView} />
               </div>
             </PromptBlock>
             {mode === 'Single Object Asset' ? (
@@ -1164,23 +1383,9 @@ ${negativePrompt}`,
                     ))}
                   </div>
                 </PromptBlock>
-                <PromptBlock title="空间区域 / 场景类型">
-                  <div className="flex flex-wrap gap-2">
-                    {['Lounge / VIP Area', 'Window Display Seating', 'Service Consultation Area'].map((item) => (
-                      <button key={item} className={`mode-button ${storeZone === item ? 'mode-button-active' : ''}`} onClick={() => setStoreZone(item)}>
-                        {item}
-                      </button>
-                    ))}
-                  </div>
-                </PromptBlock>
-                <PromptBlock title="品牌标识">
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['Off', 'Minimal', 'Visible'] as const).map((item) => (
-                      <button key={item} className={`mode-button justify-center ${brandSignage === item ? 'mode-button-active' : ''}`} onClick={() => setBrandSignage(item)}>
-                        {item}
-                      </button>
-                    ))}
-                  </div>
+                <PromptBlock title="场景距离">
+                  <input className="scene-slider" type="range" min={0} max={100} value={sceneDistance} onChange={(event) => setSceneDistance(Number(event.target.value))} />
+                  <div className="mt-2 text-xs text-slate-500">{sceneDistancePrompt}</div>
                 </PromptBlock>
                 <PromptBlock title="AI 提示词微调对话">
                   <div className="chat-window">
@@ -1196,10 +1401,6 @@ ${negativePrompt}`,
                   {loading === 'optimize' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                   优化场景提示词
                 </button>
-                <PromptBlock title="场景距离">
-                  <input className="scene-slider" type="range" min={0} max={100} value={sceneDistance} onChange={(event) => setSceneDistance(Number(event.target.value))} />
-                  <div className="mt-2 text-xs text-slate-500">{sceneDistancePrompt}</div>
-                </PromptBlock>
                 <PromptBlock title="当前场景提示词">
                   <textarea className="prompt-textarea h-44" value={optimizedPrompt} onChange={(event) => setOptimizedPrompt(event.target.value)} />
                 </PromptBlock>
@@ -1243,14 +1444,14 @@ ${negativePrompt}`,
 
         <section className="glass-panel flex min-h-0 flex-col overflow-hidden p-4">
           <div className="flex shrink-0 items-center justify-between">
-            <PanelTitle icon={Camera} title="图像生成画布" subtitle={mode === 'Single Object Asset' ? '透明单体家具资产 · 2 张' : mode === 'Commercial Scene Render' ? '商业场景图组 · 2 x 2' : '概念图方向'} />
+            <PanelTitle icon={Camera} title="图像生成画布" subtitle={mode === 'Single Object Asset' ? '白底抠图单体资产 · 2 张' : mode === 'Commercial Scene Render' ? '9:16 竖屏商业场景 · 2 x 2' : '概念图方向'} />
             <button className="command-button command-button-accent" onClick={generateSet} disabled={loading !== null}>
               {loading === 'generate' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
               生成图像
             </button>
           </div>
           <div className="mt-4 rounded-[22px] border border-white/10 bg-white/[0.035] p-3 text-xs text-slate-400">{apiStatus}</div>
-          <div className={`mt-4 grid min-h-0 flex-1 grid-cols-2 gap-4 overflow-y-auto pr-1 ${mode === 'Single Object Asset' ? 'product-render-grid' : ''}`}>
+          <div className={`mt-4 grid min-h-0 flex-1 grid-cols-2 gap-4 overflow-y-auto pr-1 ${mode === 'Single Object Asset' ? 'product-render-grid' : ''} ${mode === 'Commercial Scene Render' ? 'commercial-scene-grid' : ''}`}>
             {renders.map((render, index) => (
               <button
                 key={render.id}
@@ -1278,7 +1479,7 @@ ${negativePrompt}`,
                   {render.error && <div className="absolute bottom-3 left-3 right-3 rounded-xl bg-red-500/15 px-3 py-2 text-xs text-red-100">{render.error}</div>}
                   <span>{render.title}</span>
                 </div>
-                <div className="mt-3 flex items-center justify-between">
+                <div className="render-card-meta mt-3 flex items-center justify-between">
                   <div>
                     <p className="text-sm font-semibold text-slate-100">{displayRenderMode(render.type)}</p>
                     <p className="text-xs text-slate-500">{render.title}</p>
@@ -1299,7 +1500,7 @@ ${negativePrompt}`,
             <div className="section-label">选中资产</div>
             <div className="mt-3 space-y-2 text-sm text-slate-300">
               <MetaRow label="资产类型" value={displayRenderMode(activeRender.type)} />
-              <MetaRow label="场景方向" value={mode === 'Commercial Scene Render' ? `${retailPreset} / ${storeZone}` : mode === 'Concept Image' ? (conceptDirections.find((item) => item.prompt === conceptPrompt)?.title || '概念方向') : '透明单体资产'} />
+              <MetaRow label="场景方向" value={mode === 'Commercial Scene Render' ? `${retailPreset} / ${storeZone}` : mode === 'Concept Image' ? (conceptDirections.find((item) => item.prompt === conceptPrompt)?.title || '概念方向') : '白底抠图单体资产'} />
               <MetaRow label="距离" value={mode === 'Commercial Scene Render' ? (sceneDistance < 34 ? '近景' : sceneDistance > 66 ? '远景' : '中景') : '-'} />
               <MetaRow label="参考一致性" value={consistencyMode} />
               <MetaRow label="提示词版本" value="V03" />
@@ -2019,27 +2220,22 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 function createRenderCards(type: RenderMode, prompt: string, material = 'Aluminum Alloy 铝合金'): RenderCard[] {
   const count = type === 'Single Object Asset' ? 2 : 4;
   const materialName = cleanLabel(material);
-  const materialPrompt = getMaterialQualityRule(material).prompt;
   const commercialScenes = [
     {
-      title: 'Boutique Seating Moment',
-      prompt:
-        `A mid-distance luxury boutique interior photograph where the M-fold ${materialName} chair is used as real customer seating beside a low display table and warm leather wall panels. ${materialPrompt} The chair is placed naturally on the floor with believable contact shadows, matching perspective, ambient reflections, and scale cues from nearby retail fixtures.`,
+      title: 'LV Lounge Furniture Scene',
+      prompt: createStructuredCommercialPrompt(material, 'Louis Vuitton Boutique', 'VIP lounge seating composition with a low metal side table, leather-bound catalog book, aviator sunglasses, and LV-style hard trunk beside the chair', 'mid-distance composition'),
     },
     {
-      title: 'Window Lounge Application',
-      prompt:
-        `A wide commercial retail window lounge scene with the ${materialName} chair integrated into a quiet seating area near glass, shelving, and architectural lighting. ${materialPrompt} It is not on a pedestal; it is usable furniture within the space, sharing the same floor plane, shadows, reflections, and camera perspective as the environment.`,
+      title: 'Monogram Wall Seating',
+      prompt: createStructuredCommercialPrompt(material, 'Louis Vuitton Boutique', 'chair placed in front of a warm monogram canvas feature wall with a large brass-toned brand emblem, glass display shelves on the right', 'wide spatial composition'),
     },
     {
-      title: 'VIP Fitting Area Chair',
-      prompt:
-        `A realistic VIP retail fitting area photograph with the M-fold ${materialName} chair positioned beside a rug, side table, and soft indirect lighting. ${materialPrompt} The chair belongs to the interior composition with natural floor contact, correct scale, subtle reflections, and a comfortable application context.`,
+      title: 'Fitting Lounge Application',
+      prompt: createStructuredCommercialPrompt(material, 'Louis Vuitton Boutique', 'private fitting lounge with rug, soft upholstered sofa, leather wall panels, brass rail, and nearby handbag display cabinet', 'close interior detail composition'),
     },
     {
-      title: 'Service Counter Seating',
-      prompt:
-        `A commercial service counter area in a premium boutique, showing the ${materialName} chair as functional seating near a counter, material samples, and architectural wall panels. ${materialPrompt} Natural camera angle, real shadows, matching lighting, integrated perspective, no exhibition pedestal, no isolated product render.`,
+      title: 'Boutique Service Seating',
+      prompt: createStructuredCommercialPrompt(material, 'Louis Vuitton Boutique', 'service consultation area with stone counter, leather samples, illuminated vitrines, and a blurred staff member in the distant retail floor', 'mid-distance composition'),
     },
   ];
 
@@ -2047,7 +2243,7 @@ function createRenderCards(type: RenderMode, prompt: string, material = 'Aluminu
     id: `render-${String(index + 1).padStart(2, '0')}`,
     title:
       type === 'Single Object Asset'
-        ? `Transparent PNG Asset ${String(index + 1).padStart(2, '0')}`
+        ? `Single Object Asset ${String(index + 1).padStart(2, '0')}`
         : type === 'Concept Image'
           ? `Concept Image ${String(index + 1).padStart(2, '0')}`
           : commercialScenes[index]?.title || `Commercial Scene ${String(index + 1).padStart(2, '0')}`,
@@ -2063,9 +2259,10 @@ function createRenderCards(type: RenderMode, prompt: string, material = 'Aluminu
 
 function createProductAssetCards(referenceRule: string, material: string): RenderCard[] {
   const views = ['front three-quarter catalog asset, camera slightly above seat height', 'rear side three-quarter catalog asset, showing back-rest opening and leg geometry'];
+  const furnitureRealismRule = getFurnitureRealismDetailRule(material);
   return views.map((view, index) => ({
     id: `render-${String(index + 1).padStart(2, '0')}`,
-    title: `Transparent PNG Asset ${String(index + 1).padStart(2, '0')}`,
+    title: `Single Object Asset ${String(index + 1).padStart(2, '0')}`,
     type: 'Single Object Asset' as const,
     seed: Math.floor(240000 + Math.random() * 690000),
     styleScore: 94 + index,
@@ -2076,12 +2273,14 @@ function createProductAssetCards(referenceRule: string, material: string): Rende
 
 Reference-driven generation only. Use the captured chair reference views as the source of truth.
 Material: ${cleanLabel(material)}. ${getMaterialQualityRule(material).prompt}
+Furniture realism detail: ${furnitureRealismRule}
 Lighting: premium catalog studio lighting, large softbox reflections, gentle top-left key light, subtle rim light, controlled highlights, clean edge separation, realistic occlusion inside joints.
-Camera: ${view}, centered composition, full chair visible, no cropping, high resolution product asset, transparent background or pure solid white preprocessing background.`,
+Camera: ${view}, centered composition, full chair visible, no cropping, high resolution product asset, pure solid white preprocessing background only, no checkerboard pattern.`,
   }));
 }
 
-function createConceptCards(referenceRule: string, prompt: string): RenderCard[] {
+function createConceptCards(referenceRule: string, prompt: string, material: string): RenderCard[] {
+  const furnitureRealismRule = getFurnitureRealismDetailRule(material);
   return Array.from({ length: 4 }, (_, index) => ({
     id: `render-${String(index + 1).padStart(2, '0')}`,
     title: `Concept Image ${String(index + 1).padStart(2, '0')}`,
@@ -2093,10 +2292,14 @@ function createConceptCards(referenceRule: string, prompt: string): RenderCard[]
     selected: index === 0,
     prompt: `${referenceRule}
 
-Concept direction:
+真实环境提示词：
 ${prompt}
 
-High-end conceptual furniture image, premium editorial composition, cinematic art direction, clear chair silhouette, high material fidelity, physically believable lighting, no low-resolution abstract filler.`,
+家具真实质感细节：
+${furnitureRealismRule}
+
+拍摄要求：
+这是一张真实家具摄影照片，不是 3D 渲染图、不是 AI 概念插画、不是海报合成。椅子必须真实落在环境地面上，腿部有自然接触阴影，周围环境光会反射到椅子材质上。保留真实相机特征：35mm 或 50mm 镜头、自然景深、轻微镜头暗角、真实曝光、不过度锐化、不过度光滑、没有塑料玩具感。环境必须有具体材质细节，例如水泥墙面纹理、砂粒、石材孔隙、地面划痕、灰尘、微小污渍或自然磨损。`,
   }));
 }
 
@@ -2131,8 +2334,62 @@ function getMaterialQualityRule(material: string) {
   };
 }
 
+function getFurnitureRealismDetailRule(material: string) {
+  const shared =
+    'Furniture realism detail requirement: add believable human-scale manufacturing traces and use marks, but keep the furniture premium and clean. Include tiny edge wear, slight surface unevenness, dust caught in inner corners, subtle contact marks near joints, natural roughness variation, and small imperfections visible only under close inspection. These details must follow the selected material and scene lighting, not look dirty, damaged, exaggerated, or decorative.';
+
+  if (material.includes('Recycled Plastic')) {
+    return `${shared} For recycled plastic, show fine injection-mold parting lines, softened molded radii, small scuffs on high-touch edges, faint recycled speckles inside the polymer, slight satin sheen variation, shallow abrasion marks, and tiny color-density variations in the plastic body.`;
+  }
+  if (material.includes('Solid Wood')) {
+    return `${shared} For solid wood, show real wood pores, directional grain continuity, end-grain on exposed edges, tiny dents, hairline scratches in the varnish, subtle darker wear on corners, natural knots or mineral streaks, and mild finish variation where light catches the surface.`;
+  }
+  if (material.includes('Carbon Fiber')) {
+    return `${shared} For carbon fiber, show woven fiber direction changes, clear-coat micro scratches, slight resin depth, tiny edge lamination lines, glossy highlights broken by the weave, and subtle wear on sharp corners without making the surface look like plain plastic.`;
+  }
+  if (material.includes('Fabric Upholstery')) {
+    return `${shared} For fabric upholstery, show woven fibers, small lint, seam tension, soft compression wrinkles, pile direction changes, tiny fabric fuzz on edges, and realistic shadowing in stitched seams and padded corners.`;
+  }
+  return `${shared} For brushed aluminum alloy, show directional hairline brushing, anisotropic highlight streaks, tiny machining marks, faint fingerprints, micro scratches on seat and back edges, subtle bevel wear, folded sheet-metal edges, small dark occlusion lines in seams, and slight tone differences between facets.`;
+}
+
 function createDefaultCommercialPrompt(material: string) {
-  return `A realistic commercial usage scene for a Bauhaus-inspired M-fold chair inside a luxury retail environment. The chair is integrated into the space as usable seating, positioned naturally on the floor with correct contact shadows, matching perspective, ambient reflections, and shared lighting. The chair material must match the imported design brief: ${cleanLabel(material)}. ${getMaterialQualityRule(material).prompt} The scene feels like a real interior photograph, not a product exhibition pedestal: customers could sit on the chair, nearby furniture and retail fixtures establish scale, and the chair belongs to the architectural composition.`;
+  return createStructuredCommercialPrompt(
+    material,
+    'Louis Vuitton Boutique',
+    'modern luxury retail lounge with LV-style trunks, leather goods, warm wood display wall, glass cabinets, and a low side table near the chair',
+    'mid-distance 9:16 vertical social-commerce composition',
+  );
+}
+
+function createStructuredCommercialPrompt(material: string, brandPreset: string, sceneDetails: string, distanceControl: string) {
+  const materialName = cleanLabel(material);
+  const furnitureRealismRule = getFurnitureRealismDetailRule(material);
+  return `一张高分辨率的奢侈品牌零售店室内设计照片，品牌门店参考：${brandPreset}。画面以第一页捕获的椅子参考图为核心，必须保持同一把椅子的轮廓、比例、腿部关系、座背关系和结构逻辑。
+
+主画面：
+在真实可使用的高端零售空间中展示这把 M-fold 椅子，椅子不是展台陈列品，而是顾客可以坐下体验的功能性家具。场景设定为：${sceneDetails}。空间距离控制：${distanceControl}。
+
+家具细节：
+椅子材质必须严格遵循设计摘要：${materialName}。${getMaterialQualityRule(material).prompt} 椅子保留复杂几何、多面、刻面、折纸式折叠结构，边缘清晰，板材厚度真实，座面、靠背、开孔和腿部连接关系清楚可见。椅子不能像截图抠图或白模，必须被现场灯光重新照亮：高光、阴影、反射、粗糙度和暗部遮蔽都要跟环境一致。
+
+家具真实质感细节：
+${furnitureRealismRule}
+
+品牌门店与陈列元素：
+加入与 ${brandPreset} 相符的奢侈品陈列语言，例如硬箱、皮革制品、玻璃展柜、暖色木质墙面、黄铜细节、精品店陈列层板、精装书、墨镜、材质样本或低矮边桌。品牌元素应该服务于空间真实感，不要压过椅子主体。
+
+背景和环境：
+背景需要有明确空间层次：右侧可见照明玻璃陈列柜，左侧可见开放零售区域或模糊顾客/店员，远处有柔和景深。不要空洞背景，不要抽象墙面，不要把椅子孤立在海报式背景中。
+
+地面与空间关系：
+椅子必须落在同一块地面上，脚部与地面有真实接触阴影。地面可以是大理石瓷砖、低饱和几何地毯或细腻石材地面，需要反映椅子和灯光。所有物体透视一致，比例真实。
+
+照明和摄影风格：
+温暖、豪华、细节丰富的博物馆式零售照明，强调金属、皮革、帆布、木材或当前材质的真实质感。照片风格必须像真实相机拍摄：35mm 或 50mm 室内摄影，自然景深，真实曝光，柔和高光，真实阴影，轻微镜头暗角，细腻噪点，不要过度锐化，不要过度 HDR，不要 AI 插画感。
+
+构图与约束：
+9:16 竖屏商业摄影构图，椅子完整可见并自然融入环境。保留椅子的 M-fold 设计语言和关键结构特征，但必须像真实摄影中的家具一样重新接受现场灯光、反射、阴影和材质细节。不要展台、不要漂浮、不要白底产品图、不要截图贴片感、不要白模感、不要错误材质、不要多余椅腿、不要扭曲结构、不要廉价样板间。`;
 }
 
 function createMaterialAwareNegativePrompt(material: string) {
@@ -2147,7 +2404,7 @@ function createMaterialAwareNegativePrompt(material: string) {
             ? 'metal surface, plastic shell, wood grain, carbon fiber weave'
             : 'plastic texture, matte gray plastic, clay render, flat painted surface, rubber material, dull concrete texture, soft fabric texture';
 
-  return `deformed legs, unstable structure, unrealistic joints, broken geometry, messy background, extra chair legs, low resolution, overexposed lighting, wrong material, generic gray surface, ${wrongMaterials}, distorted perspective`;
+  return `deformed legs, unstable structure, unrealistic joints, broken geometry, messy background, extra chair legs, low resolution, overexposed lighting, wrong material, generic gray surface, ${wrongMaterials}, distorted perspective, CGI look, 3D render look, AI generated look, plastic toy surface, clay model, white model pasted into scene, cutout collage, floating chair, no contact shadow, mismatched lighting, mismatched perspective, over-smooth material, waxy surface, fake reflections, poster mockup`;
 }
 
 function readPersistedRenderSets(prompt: string): Record<RenderMode, RenderCard[]> {

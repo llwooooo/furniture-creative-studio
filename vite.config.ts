@@ -112,7 +112,7 @@ export default defineConfig(({ mode }) => {
                 form.set('prompt', prompt);
                 form.set('size', size);
                 form.set('quality', payload.quality || 'high');
-                if (payload.background) form.set('background', payload.background);
+                if (payload.background && payload.background !== 'transparent') form.set('background', payload.background);
                 form.set('output_format', 'png');
                 images.slice(0, 4).forEach((image, index) => {
                   form.append('image[]', dataUrlToBlob(image), `reference-${index + 1}.png`);

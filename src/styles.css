@@ -253,6 +253,50 @@ button {
   background-size: 24px 24px, 24px 24px, 24px 24px, 24px 24px, auto;
 }
 
+.commercial-scene-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.commercial-scene-grid .render-card {
+  display: flex;
+  min-height: 238px;
+  flex-direction: column;
+  padding: 0.9rem;
+}
+
+.commercial-scene-grid .render-preview {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 6.2;
+  margin-inline: 0;
+  border-radius: 16px;
+}
+
+.commercial-scene-grid .render-card-meta {
+  min-width: 0;
+  margin-top: 0.85rem;
+}
+
+.commercial-scene-grid .render-card-meta > div {
+  min-width: 0;
+}
+
+.commercial-scene-grid .render-card-meta p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.commercial-scene-grid .render-preview span {
+  left: 0.8rem;
+  top: 0.75rem;
+  max-width: calc(100% - 1.1rem);
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  line-height: 1.35;
+}
+
 .render-card:hover,
 .render-card-active {
   transform: translateY(-1px);
@@ -1533,6 +1577,57 @@ body {
 
 .reference-thumb span {
   color: #777b63;
+}
+
+.reference-slot-selector {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid rgba(117, 122, 79, 0.18);
+  padding-top: 0.75rem;
+}
+
+.reference-slot-selector > span {
+  color: #777b63;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.reference-slot-selector > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.reference-slot-selector .mode-button {
+  min-height: 34px;
+  padding: 0.42rem 0.72rem;
+  font-size: 0.76rem;
+}
+
+.reference-tray-collapsed {
+  margin-top: 0.75rem;
+  width: 100%;
+  min-height: 42px;
+  border: 1px dashed rgba(117, 122, 79, 0.28);
+  border-radius: 16px;
+  background: rgba(255, 255, 250, 0.58);
+  color: #777b63;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.reference-tray-collapsed:hover {
+  border-color: rgba(104, 115, 60, 0.45);
+  background: rgba(225, 247, 111, 0.18);
+  color: #68733c;
 }
 
 .selected-pill {
