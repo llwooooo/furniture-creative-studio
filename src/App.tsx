@@ -151,6 +151,75 @@ function cleanLabel(value: string) {
   return value.split(' ')[0] === 'M-shape' ? 'M-shape Folding' : value.split(/ [\u4e00-\u9fff]/)[0];
 }
 
+function deriveDesignTags(selection: SelectionState) {
+  const tags = new Set<string>();
+
+  if (selection.style.includes('Bauhaus')) {
+    tags.add('理性秩序');
+    tags.add('几何克制');
+  } else if (selection.style.includes('Parametric')) {
+    tags.add('参数节奏');
+    tags.add('算法生长');
+  } else if (selection.style.includes('Minimal')) {
+    tags.add('静默留白');
+    tags.add('轻量纯净');
+  } else if (selection.style.includes('Organic')) {
+    tags.add('有机流动');
+    tags.add('身体亲和');
+  } else if (selection.style.includes('Brutalist')) {
+    tags.add('粗粝力量');
+    tags.add('雕塑重量');
+  }
+
+  if (selection.structure.includes('M-shape')) {
+    tags.add('折叠张力');
+    tags.add('结构显影');
+  } else if (selection.structure.includes('Cantilever')) {
+    tags.add('悬浮平衡');
+    tags.add('受力诗意');
+  } else if (selection.structure.includes('Modular')) {
+    tags.add('模块秩序');
+    tags.add('可变系统');
+  } else if (selection.structure.includes('Stackable')) {
+    tags.add('层叠效率');
+    tags.add('空间收纳');
+  } else if (selection.structure.includes('Monocoque')) {
+    tags.add('一体壳体');
+    tags.add('连续包裹');
+  }
+
+  if (selection.material.includes('Aluminum')) {
+    tags.add('冷峻精密');
+    tags.add('金属反光');
+  } else if (selection.material.includes('Recycled Plastic')) {
+    tags.add('再生颗粒');
+    tags.add('柔和工业');
+  } else if (selection.material.includes('Solid Wood')) {
+    tags.add('温润木性');
+    tags.add('自然纹理');
+  } else if (selection.material.includes('Carbon Fiber')) {
+    tags.add('高性能轻量');
+    tags.add('暗色速度感');
+  } else if (selection.material.includes('Fabric Upholstery')) {
+    tags.add('柔软包裹');
+    tags.add('触觉安定');
+  }
+
+  if (selection.scenario.includes('Luxury Retail')) {
+    tags.add('精品陈列');
+  } else if (selection.scenario.includes('Minimal Gallery')) {
+    tags.add('画廊静场');
+  } else if (selection.scenario.includes('Academic Studio')) {
+    tags.add('实验理性');
+  } else if (selection.scenario.includes('Concept Exhibition')) {
+    tags.add('观念装置');
+  } else if (selection.scenario.includes('Modern Apartment')) {
+    tags.add('日常精致');
+  }
+
+  return Array.from(tags).slice(0, 8);
+}
+
 function createCanvasTexture(draw: (context: CanvasRenderingContext2D, size: number) => void, repeat = 1) {
   const size = 512;
   const canvas = document.createElement('canvas');
@@ -338,7 +407,7 @@ function CreativeHub({
   const [dimensions, setDimensions] = useState(false);
   const [structureMode, setStructureMode] = useState<'solid' | 'analysis'>('solid');
   const emotionKeywords = ['沉浸', '共鸣', '秩序', '张力', '轻盈'];
-  const languageTags = ['Structural Rhythm', 'Spatial Order', 'Lightweight Tension', 'Material Contrast', 'Ergonomic Calmness'];
+  const languageTags = deriveDesignTags(selection);
 
   return (
     <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
@@ -842,7 +911,7 @@ function StoryPanel({ emotionKeywords, languageTags, selection }: { emotionKeywo
         </p>
       </div>
       <div className="mt-5 shrink-0">
-        <div className="section-label">AI Matched Design Language</div>
+        <div className="section-label">设计气质语言</div>
         <div className="mt-3 space-y-2">
           {languageTags.map((tag) => (
             <div className="language-row" key={tag}>
@@ -939,7 +1008,7 @@ function ImageGeneration({
   ].join('\n');
   const materialRule = getMaterialQualityRule(selection.material);
   const designStory = `This chair uses an M-shaped folding structure to translate spatial order into visible structural rhythm. ${cleanLabel(selection.material)} gives the object a distinct material identity, while the silhouette stays light, stable, and experimental.`;
-  const designTags = ['真实环境置入', '自然光影', '材质微细节', '地面接触阴影', '空间尺度', '摄影质感'];
+  const designTags = deriveDesignTags(selection);
   const materialQualityRule = materialRule.prompt;
   const furnitureRealismRule = getFurnitureRealismDetailRule(selection.material);
   const sceneDistancePrompt =
@@ -989,7 +1058,7 @@ function ImageGeneration({
         seed: render.seed,
       }));
 
-    onMarketingAssetsChange(selectedAssets.filter((asset) => asset.type === 'Commercial Scene Render'));
+    onMarketingAssetsChange(selectedAssets.filter((asset) => asset.type === 'Commercial Scene Render' || asset.type === 'Concept Image'));
     onCatalogAssetsChange(selectedAssets);
   }, [onCatalogAssetsChange, onMarketingAssetsChange, renderSets]);
 
@@ -1107,9 +1176,9 @@ Rewrite the user's需求 into a high-quality structured image prompt in Chinese,
 7. 照明和摄影风格:
 8. 构图与约束:
 
-The prompt must keep these controls: captured reference views provide the chair's design identity and proportions, selected brand store, selected scene distance, and selected material. Do not copy the reference screenshot as a flat cutout. Re-render the chair inside the new scene with the same lighting direction, color temperature, perspective, shadow softness, floor reflections, and material response as the environment. The chair may be photographically reinterpreted as long as its recognizable M-fold design language, faceted seat/back geometry, leg relationship, and selected material remain clear. Include concrete objects around it, scale cues, contact shadows, shared floor plane, matching perspective, reflections, and rich material details. Use vertical 9:16 social-commerce photography language. If the selected brand is Louis Vuitton Boutique, brand elements may include visible LV-style monogram canvas panels, luxury trunks, leather goods, brass details, warm wood, glass display cases, boutique logos or large brand emblems, and museum-quality boutique lighting. Avoid vague words such as "premium atmosphere" unless supported by concrete visual details.
+The prompt must keep these controls: captured reference views provide the chair's design identity, M-fold silhouette, material direction, and approximate proportions, selected brand store, selected scene distance, and selected material. Do not copy the reference screenshot as a flat cutout, and do not preserve the low-poly preview or white-model look. The chair must be photographically reinterpreted as a real manufactured furniture object in the new scene. It may receive refined bevels, more natural thickness, softened manufacturing edges, realistic metal/plastic/wood/fabric response, and slight perspective variation as long as the recognizable M-fold design language, faceted seat/back relationship, leg logic, and selected material remain clear. Re-render the chair inside the new scene with the same lighting direction, color temperature, perspective, shadow softness, floor reflections, and material response as the environment. Its surfaces must pick up warm/cool reflections from surrounding trunks, leather goods, wall panels, glass cases, rugs, floor tiles, and boutique lighting. Include concrete objects around it, scale cues, contact shadows, shared floor plane, matching perspective, reflections, and rich material details. Use vertical 9:16 social-commerce photography language. If the selected brand is Louis Vuitton Boutique, brand elements may include visible LV-style monogram canvas panels, luxury trunks, leather goods, brass details, warm wood, glass display cases, boutique logos or large brand emblems, and museum-quality boutique lighting. Avoid vague words such as "premium atmosphere" unless supported by concrete visual details.
 
-The final prompt must strongly avoid AI/CGI feeling. Require real photography signals: physically correct floor contact, contact shadows, bounced light, material roughness variation, micro scratches or texture pores, realistic edge wear, lens depth of field, mild vignette, natural exposure, subtle sensor noise, and non-perfect surfaces. Add a dedicated furniture realism detail section using this rule: ${furnitureRealismRule}`,
+The final prompt must strongly avoid AI/CGI feeling. Require real photography signals: physically correct floor contact, contact shadows, bounced light, environment-color contamination on the chair, material roughness variation, micro scratches or texture pores, realistic edge wear, lens depth of field, mild vignette, natural exposure, subtle sensor noise, and non-perfect surfaces. Add a dedicated furniture realism detail section using this rule: ${furnitureRealismRule}`,
         `Brand Retail Scene Preset: ${retailPreset}
 Store Zone / Scene Type: ${storeZone}
 Scene Distance: ${sceneDistancePrompt}
@@ -1149,14 +1218,14 @@ ${userText}`,
       const text = await callOpenAI(
         `You are a realistic furniture photography art director. Return JSON only with key directions, an array of 3-5 items with title and prompt.
 
-Concept Image mode is NOT abstract illustration. It should generate realistic photographed environments where the chair is physically placed into a specific place. Each direction should be an environment prompt, for example: cement wall room, desert dunes, stone courtyard, empty gallery corner, raw concrete architecture, quarry, coastal concrete terrace. The furniture must look like a real object photographed in that environment with natural light, contact shadows, material micro-details, dust, reflections, lens depth, and believable scale.`,
+Concept Image mode is NOT abstract illustration. It should generate realistic photographed environments where the chair is physically placed into a specific place. The design tags are NOT technical render requirements; they are mood, temperament, sensory association, and conceptual keywords derived from the chair's model parameters and design story. Use those tags to imagine what the chair feels like, what kind of space or object memory it evokes, and what atmosphere can express its character. Each direction should be an environment prompt, for example: cement wall room, desert dunes, stone courtyard, empty gallery corner, raw concrete architecture, quarry, coastal concrete terrace. The reference views only define the chair's design language; the chair should be re-photographed as a believable manufactured object, not pasted as a 3D preview. The furniture must look like a real object photographed in that environment with natural light, contact shadows, material micro-details, dust, environment reflections, lens depth, and believable scale.`,
         `Design story:
 ${designStory}
 
 Selected material:
 ${cleanLabel(selection.material)}
 
-Design tags:
+Design temperament tags / association words:
 ${designTags.join(', ')}`,
       );
       const parsed = parseJsonFromText(text);
@@ -1202,10 +1271,10 @@ ${designTags.join(', ')}`,
     try {
       const referenceRule =
         mode === 'Single Object Asset'
-          ? `Create a premium catalog-grade single furniture asset from the captured reference views. Preserve the exact chair design, silhouette, structure, proportions, M-shaped folding geometry, seat-back relationship, leg geometry, joint relationship, and material logic. Do not redesign or invent a new chair. ${materialQualityRule} ${furnitureRealismRule} Render one complete chair only, fully visible, centered, with clean product-photography lighting, crisp edges, realistic thickness, high material fidelity, and no cropping. Use a pure solid white background for background-removal preprocessing. No checkerboard background, no transparent background simulation, no floor line, no wall line, no environment, no props, no background objects, no cast shadow.`
+          ? `Create a premium catalog-grade single furniture asset from the captured reference views. Preserve the exact chair design, silhouette, structure, proportions, M-shaped folding geometry, seat-back relationship, leg geometry, joint relationship, and material logic. Do not redesign or invent a new chair. ${materialQualityRule} ${furnitureRealismRule} Render one complete chair only, fully visible, centered, with clean product-photography lighting, crisp readable edges, realistic thickness, high material fidelity, and no cropping. Use a pure solid white background for background-removal preprocessing, but keep the chair silhouette clearly separated from the white background with controlled exposure and no blown-out white metal edges. No checkerboard background, no transparent background simulation, no floor line, no wall line, no environment, no props, no background objects, no cast shadow.`
           : mode === 'Commercial Scene Render'
-            ? `参考图约束：第一页捕获的椅子参考视图只作为设计身份参考，而不是需要直接抠图粘贴的图片素材。请在新场景中重新渲染这把椅子，使它接受同一空间的灯光、色温、阴影、反射、景深和透视。保持可识别的 M-fold 几何语言、刻面座背结构、腿部关系、开孔位置和 ${cleanLabel(selection.material)} 材质身份即可，允许为了真实摄影效果进行轻微视角、边缘高光和材质反射的自然变化。${materialQualityRule} ${furnitureRealismRule} 椅子必须与地面、周边家具和背景光线融为一体，不要像白模截图、贴片或后期合成物。`
-            : `概念图参考约束：参考图只用于识别椅子的 M-fold 设计语言、刻面座背、腿部关系和材质身份，不要把参考截图直接贴入画面。请把同一设计语言的椅子重新拍摄式渲染到指定真实环境里，使椅子接受环境的自然光、阴影、反射、灰尘、地面接触和透视。${materialQualityRule} ${furnitureRealismRule} 重点是像真实摄影，不要插画、不要 CG、不要悬浮、不要白模贴片。`;
+            ? `参考图约束：第一页捕获的椅子参考视图只作为设计语言参考，不是需要直接抠图粘贴或严格复刻的图片素材。请把它重新摄影化为真实制造出来的家具，允许为了真实摄影效果优化倒角、厚度、边缘、金属反射、表面粗糙度和视角，但保留可识别的 M-fold 轮廓、刻面座背关系、腿部逻辑、开孔语言和 ${cleanLabel(selection.material)} 材质身份。不要保留 3D 预览里的白模感、低多边形感或过硬的截图边缘。椅子必须接受同一空间的灯光、色温、阴影、景深和透视，表面要反射周围的皮革箱、木质墙面、玻璃柜、地毯纹理、地面色彩和暖色灯带。${materialQualityRule} ${furnitureRealismRule} 椅子必须与地面、周边家具和背景光线融为一体，像现场拍摄出来的家具，而不是后期合成物。`
+            : `概念图参考约束：参考图只用于识别椅子的 M-fold 设计语言、刻面座背、腿部关系和材质身份，不要把参考截图直接贴入画面，也不要保留 3D 白模或低多边形预览感。请把同一设计语言的椅子重新摄影化到指定真实环境里，允许为了真实相机效果优化边缘倒角、厚度、材质反射和局部比例，使椅子接受环境的自然光、阴影、反射、灰尘、地面接触、环境色和透视。${materialQualityRule} ${furnitureRealismRule} 重点是像真实摄影，不要插画、不要 CG、不要悬浮、不要白模贴片。`;
 
       let nextCards: RenderCard[];
       if (mode === 'Single Object Asset') {
@@ -1222,9 +1291,9 @@ ${designTags.join(', ')}`,
 Each prompt must use the same structured Chinese section format:
 主画面 / 家具细节 / 家具真实质感细节 / 品牌门店与陈列元素 / 背景和环境 / 地面与空间关系 / 照明和摄影风格 / 构图与约束.
 
-Use the captured chair reference views as a design identity guide, not as a flat image to paste into the scene. Keep the brand store preset and scene distance. Make each render concrete, detailed, and photographic, with real retail objects and spatial cues. The chair must be re-rendered with the scene's lighting, shadows, reflections, perspective, and material response so it feels native to the room. Visible boutique logos, monogram walls, brand emblems, and branded product displays are allowed when they match the selected brand. Do not write generic luxury background, pedestal display, cutout look, floating object, showroom poster composition, white model pasted into a room, or abstract mood words without concrete objects.
+Use the captured chair reference views as a design identity guide, not as a flat image to paste into the scene and not as a low-poly model to preserve. Keep the brand store preset and scene distance. Make each render concrete, detailed, and photographic, with real retail objects and spatial cues. The chair must be re-photographed/re-rendered as a believable manufactured product: refined bevels, natural thickness, softened edges, real material response, and slight perspective variation are allowed. The chair surface must inherit the scene's lighting, shadows, warm/cool color casts, blurred reflections, floor bounce, nearby object reflections, and material response so it feels native to the room. Visible boutique logos, monogram walls, brand emblems, and branded product displays are allowed when they match the selected brand. Do not write generic luxury background, pedestal display, cutout look, floating object, showroom poster composition, white model pasted into a room, low-poly preview, or abstract mood words without concrete objects.
 
-Make realism the highest priority: describe exact light source, soft shadow direction, surface texture, camera lens, depth of field, floor material, dust or small imperfections, and how the chair physically touches and reflects the environment. Avoid CGI, AI render, over-smooth, waxy, fake reflection, toy-like, and product-composite language.`,
+Make realism the highest priority: describe exact light source, soft shadow direction, surface texture, camera lens, depth of field, floor material, dust or small imperfections, natural foreground/background overlap, and how the chair physically touches and reflects the environment. Avoid CGI, AI render, over-smooth, waxy, fake reflection, toy-like, and product-composite language.`,
           `Render mode: ${mode}
 Consistency mode: ${consistencyMode}
 Reference source: Creative Hub chairReferencePack ${activeReferencePack.id}
@@ -1413,7 +1482,7 @@ ${negativePrompt}`,
                 <PromptBlock title="故事来源">
                   <p className="text-sm leading-6 text-slate-300">{designStory}</p>
                 </PromptBlock>
-                <PromptBlock title="设计标签">
+                <PromptBlock title="设计气质标签">
                   <div className="flex flex-wrap gap-2">
                     {designTags.map((tag) => (
                       <span className="selected-pill" key={tag}>{tag}</span>
@@ -1646,8 +1715,8 @@ Selected image prompt: ${activeAsset?.prompt ?? '尚未选择图像'}`,
       <section className="glass-panel flex flex-1 items-center justify-center p-8">
         <div className="max-w-xl text-center">
           <Send className="mx-auto h-10 w-10 text-cyan" />
-          <h2 className="mt-4 text-3xl font-semibold">还没有选择场景资产</h2>
-          <p className="mt-3 text-slate-400">请先在图像生成页选择一张或多张商业场景图，再发送到营销生成页。</p>
+          <h2 className="mt-4 text-3xl font-semibold">还没有选择营销资产</h2>
+          <p className="mt-3 text-slate-400">请先在图像生成页选择一张或多张商业场景图 / 概念图，再进入营销生成页。</p>
           <button className="command-button command-button-accent mx-auto mt-6" onClick={() => onPageChange('image')}>
             <ArrowRight className="h-4 w-4" />
             返回图像生成
@@ -2274,7 +2343,7 @@ function createProductAssetCards(referenceRule: string, material: string): Rende
 Reference-driven generation only. Use the captured chair reference views as the source of truth.
 Material: ${cleanLabel(material)}. ${getMaterialQualityRule(material).prompt}
 Furniture realism detail: ${furnitureRealismRule}
-Lighting: premium catalog studio lighting, large softbox reflections, gentle top-left key light, subtle rim light, controlled highlights, clean edge separation, realistic occlusion inside joints.
+Lighting: premium catalog studio lighting, large softbox reflections, gentle top-left key light, subtle rim light, controlled highlights, no blown-out white highlights, clean edge separation from the pure white background, realistic occlusion inside joints.
 Camera: ${view}, centered composition, full chair visible, no cropping, high resolution product asset, pure solid white preprocessing background only, no checkerboard pattern.`,
   }));
 }
@@ -2299,7 +2368,7 @@ ${prompt}
 ${furnitureRealismRule}
 
 拍摄要求：
-这是一张真实家具摄影照片，不是 3D 渲染图、不是 AI 概念插画、不是海报合成。椅子必须真实落在环境地面上，腿部有自然接触阴影，周围环境光会反射到椅子材质上。保留真实相机特征：35mm 或 50mm 镜头、自然景深、轻微镜头暗角、真实曝光、不过度锐化、不过度光滑、没有塑料玩具感。环境必须有具体材质细节，例如水泥墙面纹理、砂粒、石材孔隙、地面划痕、灰尘、微小污渍或自然磨损。`,
+这是一张真实家具摄影照片，不是 3D 渲染图、不是 AI 概念插画、不是海报合成。椅子必须真实落在环境地面上，腿部有自然接触阴影，周围环境光、地面反光、墙面颜色和附近物体会自然反射到椅子材质上。参考图只用于保留设计语言，不要复制白模、低多边形预览或截图边缘。保留真实相机特征：35mm 或 50mm 镜头、自然景深、轻微镜头暗角、真实曝光、不过度锐化、不过度光滑、没有塑料玩具感。环境必须有具体材质细节，例如水泥墙面纹理、砂粒、石材孔隙、地面划痕、灰尘、微小污渍或自然磨损。`,
   }));
 }
 
@@ -2330,7 +2399,7 @@ function getMaterialQualityRule(material: string) {
   }
   return {
     prompt:
-      'Material fidelity requirement: the chair must look like premium brushed aluminum alloy, not plastic. Show visible directional metal grain, anisotropic brushed texture, cool silver tone, crisp faceted reflections, bright edge highlights, subtle micro-scratches, folded sheet-metal thickness, and environment reflections on the chair surface.',
+      'Material fidelity requirement: the chair must look like real brushed stainless aluminum alloy photographed in the scene, not plastic, not a flat gray render, and not a white 3D model. Show visible directional metal grain, anisotropic brushed texture, mixed warm and cool reflections from nearby leather trunks, wood panels, glass cases, floor tiles and boutique lighting, softened bevel highlights, crisp but believable faceted reflections, subtle micro-scratches, folded sheet-metal thickness, dark occlusion in seams, and environment reflections that vary across each face.',
   };
 }
 
@@ -2350,7 +2419,7 @@ function getFurnitureRealismDetailRule(material: string) {
   if (material.includes('Fabric Upholstery')) {
     return `${shared} For fabric upholstery, show woven fibers, small lint, seam tension, soft compression wrinkles, pile direction changes, tiny fabric fuzz on edges, and realistic shadowing in stitched seams and padded corners.`;
   }
-  return `${shared} For brushed aluminum alloy, show directional hairline brushing, anisotropic highlight streaks, tiny machining marks, faint fingerprints, micro scratches on seat and back edges, subtle bevel wear, folded sheet-metal edges, small dark occlusion lines in seams, and slight tone differences between facets.`;
+  return `${shared} For brushed aluminum alloy, show directional hairline brushing, anisotropic highlight streaks, tiny machining marks, faint fingerprints, micro scratches on seat and back edges, subtle bevel wear, folded sheet-metal edges, small dark occlusion lines in seams, slight tone differences between facets, and soft blurred reflections of nearby trunks, wall panels, rugs, glass shelves and warm boutique lights across the metal faces.`;
 }
 
 function createDefaultCommercialPrompt(material: string) {
@@ -2365,13 +2434,13 @@ function createDefaultCommercialPrompt(material: string) {
 function createStructuredCommercialPrompt(material: string, brandPreset: string, sceneDetails: string, distanceControl: string) {
   const materialName = cleanLabel(material);
   const furnitureRealismRule = getFurnitureRealismDetailRule(material);
-  return `一张高分辨率的奢侈品牌零售店室内设计照片，品牌门店参考：${brandPreset}。画面以第一页捕获的椅子参考图为核心，必须保持同一把椅子的轮廓、比例、腿部关系、座背关系和结构逻辑。
+  return `一张高分辨率的奢侈品牌零售店室内设计照片，品牌门店参考：${brandPreset}。第一页捕获的椅子参考图只用于识别设计语言和主要轮廓，不需要严格复刻 3D 预览的白模质感或低多边形边缘。画面中的椅子必须像真实制造并被现场拍摄出来的家具。
 
 主画面：
 在真实可使用的高端零售空间中展示这把 M-fold 椅子，椅子不是展台陈列品，而是顾客可以坐下体验的功能性家具。场景设定为：${sceneDetails}。空间距离控制：${distanceControl}。
 
 家具细节：
-椅子材质必须严格遵循设计摘要：${materialName}。${getMaterialQualityRule(material).prompt} 椅子保留复杂几何、多面、刻面、折纸式折叠结构，边缘清晰，板材厚度真实，座面、靠背、开孔和腿部连接关系清楚可见。椅子不能像截图抠图或白模，必须被现场灯光重新照亮：高光、阴影、反射、粗糙度和暗部遮蔽都要跟环境一致。
+椅子材质必须严格遵循设计摘要：${materialName}。${getMaterialQualityRule(material).prompt} 椅子保留 M-fold 的复杂几何语言、多面刻面、折纸式折叠结构、座背关系、开孔语言和腿部逻辑，但允许为了真实产品摄影优化倒角、厚度、边缘高光、局部比例和材质反射。椅子不能像截图抠图或白模，必须被现场灯光重新照亮：高光、阴影、反射、粗糙度、环境色和暗部遮蔽都要跟环境一致。
 
 家具真实质感细节：
 ${furnitureRealismRule}
@@ -2380,16 +2449,16 @@ ${furnitureRealismRule}
 加入与 ${brandPreset} 相符的奢侈品陈列语言，例如硬箱、皮革制品、玻璃展柜、暖色木质墙面、黄铜细节、精品店陈列层板、精装书、墨镜、材质样本或低矮边桌。品牌元素应该服务于空间真实感，不要压过椅子主体。
 
 背景和环境：
-背景需要有明确空间层次：右侧可见照明玻璃陈列柜，左侧可见开放零售区域或模糊顾客/店员，远处有柔和景深。不要空洞背景，不要抽象墙面，不要把椅子孤立在海报式背景中。
+背景需要有明确空间层次：右侧可见照明玻璃陈列柜，左侧可见开放零售区域或模糊顾客/店员，远处有柔和景深。允许前景或侧边有皮革箱、边桌、书本、地毯纹理对椅子形成自然遮挡和重叠，让椅子像真实处在空间里。不要空洞背景，不要抽象墙面，不要把椅子孤立在海报式背景中。
 
 地面与空间关系：
 椅子必须落在同一块地面上，脚部与地面有真实接触阴影。地面可以是大理石瓷砖、低饱和几何地毯或细腻石材地面，需要反映椅子和灯光。所有物体透视一致，比例真实。
 
 照明和摄影风格：
-温暖、豪华、细节丰富的博物馆式零售照明，强调金属、皮革、帆布、木材或当前材质的真实质感。照片风格必须像真实相机拍摄：35mm 或 50mm 室内摄影，自然景深，真实曝光，柔和高光，真实阴影，轻微镜头暗角，细腻噪点，不要过度锐化，不要过度 HDR，不要 AI 插画感。
+温暖、豪华、细节丰富的博物馆式零售照明，强调金属、皮革、帆布、木材或当前材质的真实质感。椅子表面必须吸收并反射周围环境：暖色木墙、棕色皮革箱、玻璃柜高光、地毯图案、石材地面和灯带都应该以模糊反射、色温污染或暗部反光的方式出现在家具表面。照片风格必须像真实相机拍摄：35mm 或 50mm 室内摄影，自然景深，真实曝光，柔和高光，真实阴影，轻微镜头暗角，细腻噪点，不要过度锐化，不要过度 HDR，不要 AI 插画感。
 
 构图与约束：
-9:16 竖屏商业摄影构图，椅子完整可见并自然融入环境。保留椅子的 M-fold 设计语言和关键结构特征，但必须像真实摄影中的家具一样重新接受现场灯光、反射、阴影和材质细节。不要展台、不要漂浮、不要白底产品图、不要截图贴片感、不要白模感、不要错误材质、不要多余椅腿、不要扭曲结构、不要廉价样板间。`;
+9:16 竖屏商业摄影构图，椅子自然融入环境，可以有轻微前景遮挡、局部重叠和真实摄影角度，不要总是正面居中展示。保留椅子的 M-fold 设计语言和关键结构特征，但必须像真实摄影中的家具一样重新接受现场灯光、反射、阴影和材质细节。不要展台、不要漂浮、不要白底产品图、不要截图贴片感、不要白模感、不要低多边形预览感、不要错误材质、不要多余椅腿、不要扭曲结构、不要廉价样板间。`;
 }
 
 function createMaterialAwareNegativePrompt(material: string) {
@@ -2404,7 +2473,7 @@ function createMaterialAwareNegativePrompt(material: string) {
             ? 'metal surface, plastic shell, wood grain, carbon fiber weave'
             : 'plastic texture, matte gray plastic, clay render, flat painted surface, rubber material, dull concrete texture, soft fabric texture';
 
-  return `deformed legs, unstable structure, unrealistic joints, broken geometry, messy background, extra chair legs, low resolution, overexposed lighting, wrong material, generic gray surface, ${wrongMaterials}, distorted perspective, CGI look, 3D render look, AI generated look, plastic toy surface, clay model, white model pasted into scene, cutout collage, floating chair, no contact shadow, mismatched lighting, mismatched perspective, over-smooth material, waxy surface, fake reflections, poster mockup`;
+  return `deformed legs, unstable structure, unrealistic joints, broken geometry, messy background, extra chair legs, low resolution, overexposed lighting, wrong material, generic gray surface, ${wrongMaterials}, distorted perspective, CGI look, 3D render look, AI generated look, low-poly preview, white 3D model, copied reference screenshot edges, plastic toy surface, clay model, white model pasted into scene, cutout collage, floating chair, no contact shadow, mismatched lighting, mismatched perspective, over-smooth material, waxy surface, fake reflections, poster mockup`;
 }
 
 function readPersistedRenderSets(prompt: string): Record<RenderMode, RenderCard[]> {
@@ -2632,7 +2701,13 @@ async function removeWhiteBackground(src: string) {
     const blue = data[offset + 2];
     const max = Math.max(red, green, blue);
     const min = Math.min(red, green, blue);
-    return max > 232 && max - min < 24;
+    const average = (red + green + blue) / 3;
+    const colorSpread = max - min;
+
+    // Keep this deliberately conservative. Brushed aluminum often contains
+    // near-white highlights; removing anything below true paper-white causes
+    // holes in the chair body.
+    return average > 248 && min > 242 && colorSpread < 12;
   }
 
   function enqueue(index: number) {
